@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject var store: AppStore
+    @ObservedObject private var updater = AppUpdater.shared
     @State private var showResetConfirm = false
 
     var body: some View {
@@ -38,6 +39,52 @@ struct SettingsView: View {
                         Text("16 路").tag(16)
                         Text("全部").tag(0)
                     }
+                }
+
+                Section(header: Text("更新")) {
+                    HStack {
+                        Text("当前版本")
+                        Spacer()
+                        Text(SettingsView.appVersion())
+                            .foregroundColor(.secondary)
+                    }
+                    Toggle("启动时自动检查更新（弹窗提示）", isOn: Binding(
+                        get: { store.data.settings.autoCheckUpdate },
+                        set: { store.data.settings.autoCheckUpdate = $0 }
+                    ))
+                    TextField("自定义更新清单地址（可选）", text: Binding(
+                        get: { store.data.settings.updateManifestUrl },
+                        set: { store.data.settings.updateManifestUrl = $0 }
+                    ))
+                    .keyboardType(.URL)
+                    .autocapitalization(.none)
+                    .disableAutocorrection(true)
+                    Button {
+                        updater.check(store: store)
+                    } label: {
+                        HStack {
+                            Text(updater.checking ? "正在检查更新…" : "检查更新")
+                            Spacer()
+                            if updater.checking { ProgressView() }
+                        }
+                    }
+                    .disabled(updater.checking)
+                    if !updater.statusText.isEmpty {
+                        Text(updater.statusText)
+                            .font(.footnote)
+                            .foregroundColor(.secondary)
+                    }
+                    if let u = updater.available, !u.preferredUrl.isEmpty {
+                        Button {
+                            updater.install(u)
+                        } label: {
+                            Text("立即更新到 \(u.version)（巨魔自动安装）")
+                                .foregroundColor(.green)
+                        }
+                    }
+                    Text("更新通过巨魔（TrollStore）下载并覆盖安装，配置保留；未安装巨魔时自动复制下载链接并打开更新页。")
+                        .font(.caption)
+                        .foregroundColor(.secondary)
                 }
 
                 Section(header: Text("说明")) {

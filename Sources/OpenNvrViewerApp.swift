@@ -15,6 +15,7 @@ struct OpenNvrViewerApp: App {
 struct RootView: View {
     @EnvironmentObject var store: AppStore
     @ObservedObject private var toast = ToastCenter.shared
+    @ObservedObject private var updater = AppUpdater.shared
     @State private var tab: Int = 0
 
     var body: some View {
@@ -52,5 +53,17 @@ struct RootView: View {
         }
         .preferredColorScheme(.dark)
         .animation(.easeInOut(duration: 0.2), value: toast.message)
+        .onAppear {
+            updater.autoCheckIfNeeded(store: store)
+        }
+        .alert("发现新版本 \(updater.available?.version ?? "")", isPresented: Binding(
+            get: { updater.available != nil },
+            set: { shown in if !shown { updater.dismissPrompt() } }
+        ), presenting: updater.available) { info in
+            Button("立即更新") { updater.install(info) }
+            Button("稍后", role: .cancel) { }
+        } message: { info in
+            Text((info.notes.isEmpty ? "建议更新到最新版本。" : info.notes) + "\n\n点「立即更新」由巨魔自动下载并覆盖安装，配置保留。")
+        }
     }
 }

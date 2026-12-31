@@ -167,9 +167,13 @@ struct AppSettings: Codable, Equatable {
     var activePollPlanId: String = ""
     var pollSeconds: Int = 15
     var pollPageSize: Int = 4
+    /// 启动时自动检查更新（弹窗提示，一键由巨魔下载覆盖安装）
+    var autoCheckUpdate: Bool = true
+    /// 自定义更新清单地址，留空用内置地址
+    var updateManifestUrl: String = ""
 
     enum CodingKeys: String, CodingKey {
-        case preferSubStream, maxLiveStreams, mosaicColumns, mosaicPageSize, liveGroupId, activePollPlanId, pollSeconds, pollPageSize
+        case preferSubStream, maxLiveStreams, mosaicColumns, mosaicPageSize, liveGroupId, activePollPlanId, pollSeconds, pollPageSize, autoCheckUpdate, updateManifestUrl
     }
 
     init() {}
@@ -184,6 +188,8 @@ struct AppSettings: Codable, Equatable {
         activePollPlanId = try c.decodeIfPresent(String.self, forKey: .activePollPlanId) ?? ""
         pollSeconds = try c.decodeIfPresent(Int.self, forKey: .pollSeconds) ?? 15
         pollPageSize = try c.decodeIfPresent(Int.self, forKey: .pollPageSize) ?? 4
+        autoCheckUpdate = try c.decodeIfPresent(Bool.self, forKey: .autoCheckUpdate) ?? true
+        updateManifestUrl = try c.decodeIfPresent(String.self, forKey: .updateManifestUrl) ?? ""
         normalize()
     }
 
