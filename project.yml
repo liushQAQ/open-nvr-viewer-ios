@@ -1,0 +1,58 @@
+name: OpenNvrViewer
+options:
+  bundleIdPrefix: com.liushQAQ
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    ENABLE_BITCODE: NO
+    SWIFT_STRICT_CONCURRENCY: minimal
+targets:
+  OpenNvrViewer:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - path: Sources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.liushQAQ.opennvrviewer
+        PRODUCT_NAME: OpenNvrViewer
+        TARGETED_DEVICE_FAMILY: "1,2"
+        GENERATE_INFOPLIST_FILE: NO
+        MARKETING_VERSION: "1.5.0"
+        CURRENT_PROJECT_VERSION: "1"
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: OpenNVR
+        CFBundleShortVersionString: "1.5.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UIApplicationSupportsIndirectInputEvents: true
+        UIRequiresFullScreen: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        NSLocalNetworkUsageDescription: 用于在局域网内连接 NVR 与摄像头，查看实时画面和录像回放。
+        NSPhotoLibraryAddUsageDescription: 用于将抓拍截图保存到系统相册。
+        NSAppTransportSecurity:
+          NSAllowsArbitraryLoads: true
+schemes:
+  OpenNvrViewer:
+    build:
+      targets:
+        OpenNvrViewer: all
+    run:
+      config: Debug
+    archive:
+      config: Release

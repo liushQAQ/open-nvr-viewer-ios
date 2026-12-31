@@ -1,0 +1,13 @@
+# Xcode / build products
+build/
+DerivedData/
+*.xcworkspace
+*.xcodeproj
+Pods/
+Podfile.lock
+out/
+Info.plist
+.DS_Store
+*.ipa
+*.tipa
+xcuserdata/

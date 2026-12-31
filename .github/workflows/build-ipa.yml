@@ -1,0 +1,100 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Marketing version'
+        required: false
+        default: '1.5.0'
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Show Xcode
+        run: |
+          xcodebuild -version
+          xcode-select -p
+
+      - name: Install XcodeGen
+        run: |
+          command -v xcodegen >/dev/null 2>&1 || brew install xcodegen
+          xcodegen --version
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Install CocoaPods dependencies
+        run: |
+          pod --version
+          pod install --project-directory=. || pod install --project-directory=.
+
+      - name: Build archive
+        run: |
+          set -euo pipefail
+          mkdir -p build
+          xcodebuild -quiet archive \
+            -workspace OpenNvrViewer.xcworkspace \
+            -scheme OpenNvrViewer \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath build/OpenNvrViewer.xcarchive \
+            MARKETING_VERSION="${{ github.event.inputs.version }}" \
+            CURRENT_PROJECT_VERSION="${GITHUB_RUN_NUMBER}" \
+            TARGETED_DEVICE_FAMILY="1,2" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
+            AD_HOC_CODE_SIGNING_ALLOWED=NO
+
+      - name: Package IPA / TIPA
+        run: |
+          set -euo pipefail
+          VER="${{ github.event.inputs.version }}"
+          APP="build/OpenNvrViewer.xcarchive/Products/Applications/OpenNvrViewer.app"
+          test -d "$APP" || { echo "missing $APP"; ls -R build | head -100; exit 1; }
+          rm -rf Payload SignedPayload out
+          mkdir -p out
+          # 1) completely unsigned ipa
+          mkdir -p Payload
+          ditto "$APP" Payload/OpenNvrViewer.app
+          rm -rf Payload/OpenNvrViewer.app/_CodeSignature
+          rm -f Payload/OpenNvrViewer.app/embedded.mobileprovision
+          (cd Payload && zip -qry "../out/OpenNvrViewer-${VER}-unsigned.ipa" OpenNvrViewer.app)
+          # 2) ad-hoc signed tipa (TrollStore / 巨魔 friendly)
+          mkdir -p SignedPayload
+          ditto "$APP" SignedPayload/OpenNvrViewer.app
+          rm -rf SignedPayload/OpenNvrViewer.app/_CodeSignature
+          rm -f SignedPayload/OpenNvrViewer.app/embedded.mobileprovision
+          if [ -d SignedPayload/OpenNvrViewer.app/Frameworks ]; then
+            for fw in SignedPayload/OpenNvrViewer.app/Frameworks/*.framework; do
+              [ -d "$fw" ] || continue
+              codesign --force --sign - --timestamp=none "$fw"
+            done
+            for dylib in SignedPayload/OpenNvrViewer.app/Frameworks/*.dylib; do
+              [ -f "$dylib" ] || continue
+              codesign --force --sign - --timestamp=none "$dylib"
+            done
+          fi
+          codesign --force --sign - --timestamp=none SignedPayload/OpenNvrViewer.app
+          codesign --verify --deep --strict --verbose=2 SignedPayload/OpenNvrViewer.app || true
+          (cd SignedPayload && zip -qry "../out/OpenNvrViewer-${VER}.tipa" OpenNvrViewer.app)
+          cd out
+          shasum -a 256 OpenNvrViewer-* > SHA256SUMS.txt
+          cat SHA256SUMS.txt
+          ls -lh
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: OpenNvrViewer-iOS-${{ github.event.inputs.version }}-${{ github.run_number }}
+          path: |
+            out/OpenNvrViewer-*.ipa
+            out/OpenNvrViewer-*.tipa
+            out/SHA256SUMS.txt
+          if-no-files-found: error
