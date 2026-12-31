@@ -11,3 +11,4 @@ Info.plist
 *.ipa
 *.tipa
 xcuserdata/
+dist/

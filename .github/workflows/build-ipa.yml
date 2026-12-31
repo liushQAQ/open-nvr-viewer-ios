@@ -66,24 +66,25 @@ jobs:
           rm -rf Payload/OpenNvrViewer.app/_CodeSignature
           rm -f Payload/OpenNvrViewer.app/embedded.mobileprovision
           (cd Payload && zip -qry "../out/OpenNvrViewer-${VER}-unsigned.ipa" OpenNvrViewer.app)
-          # 2) ad-hoc signed tipa (TrollStore / 巨魔 friendly)
-          mkdir -p SignedPayload
-          ditto "$APP" SignedPayload/OpenNvrViewer.app
-          rm -rf SignedPayload/OpenNvrViewer.app/_CodeSignature
-          rm -f SignedPayload/OpenNvrViewer.app/embedded.mobileprovision
-          if [ -d SignedPayload/OpenNvrViewer.app/Frameworks ]; then
-            for fw in SignedPayload/OpenNvrViewer.app/Frameworks/*.framework; do
+          # 2) ad-hoc signed tipa (TrollStore / 巨魔 friendly), still IPA layout: Payload/OpenNvrViewer.app
+          mkdir -p SignedPayload/Payload
+          ditto "$APP" SignedPayload/Payload/OpenNvrViewer.app
+          TAPP="SignedPayload/Payload/OpenNvrViewer.app"
+          rm -rf "$TAPP/_CodeSignature"
+          rm -f "$TAPP/embedded.mobileprovision"
+          if [ -d "$TAPP/Frameworks" ]; then
+            for fw in "$TAPP"/Frameworks/*.framework; do
               [ -d "$fw" ] || continue
               codesign --force --sign - --timestamp=none "$fw"
             done
-            for dylib in SignedPayload/OpenNvrViewer.app/Frameworks/*.dylib; do
+            for dylib in "$TAPP"/Frameworks/*.dylib; do
               [ -f "$dylib" ] || continue
               codesign --force --sign - --timestamp=none "$dylib"
             done
           fi
-          codesign --force --sign - --timestamp=none SignedPayload/OpenNvrViewer.app
-          codesign --verify --deep --strict --verbose=2 SignedPayload/OpenNvrViewer.app || true
-          (cd SignedPayload && zip -qry "../out/OpenNvrViewer-${VER}.tipa" OpenNvrViewer.app)
+          codesign --force --sign - --timestamp=none "$TAPP"
+          codesign --verify --deep --strict --verbose=2 "$TAPP" || true
+          (cd SignedPayload && zip -qry "../out/OpenNvrViewer-${VER}.tipa" Payload)
           cd out
           shasum -a 256 OpenNvrViewer-* > SHA256SUMS.txt
           cat SHA256SUMS.txt
