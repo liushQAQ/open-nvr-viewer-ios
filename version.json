@@ -1,7 +1,7 @@
 {
-  "version": "1.5.2",
-  "notes": "1. 图标改为与电脑端一致（黑底黄色镜头环），并补齐 iPhone/iPad 全部尺寸的独立图标文件，修复桌面图标空白；2. 自动更新弹窗与设置页检查更新保留。",
-  "tipa": "https://github.com/liushQAQ/open-nvr-viewer-ios/releases/download/v1.5.2/OpenNvrViewer-1.5.2.tipa",
-  "ipa": "https://github.com/liushQAQ/open-nvr-viewer-ios/releases/download/v1.5.2/OpenNvrViewer-1.5.2-unsigned.ipa",
+  "version": "1.5.3",
+  "notes": "修复「立即更新」提示没检测到巨魔：新增 URL Scheme 白名单与唤起失败弹窗指引（TrollStore→设置→URL Scheme Enabled→Rebuild Now）；更新检查改为取多个清单中最高版本；图标与电脑端一致。",
+  "tipa": "https://github.com/liushQAQ/open-nvr-viewer-ios/releases/download/v1.5.3/OpenNvrViewer-1.5.3.tipa",
+  "ipa": "https://github.com/liushQAQ/open-nvr-viewer-ios/releases/download/v1.5.3/OpenNvrViewer-1.5.3-unsigned.ipa",
   "page": "https://github.com/liushQAQ/open-nvr-viewer-ios/releases/latest"
 }

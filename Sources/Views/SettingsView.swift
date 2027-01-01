@@ -82,7 +82,7 @@ struct SettingsView: View {
                                 .foregroundColor(.green)
                         }
                     }
-                    Text("更新通过巨魔（TrollStore）下载并覆盖安装，配置保留；未安装巨魔时自动复制下载链接并打开更新页。")
+                    Text("更新通过巨魔（TrollStore）下载并覆盖安装，配置保留。需先在 TrollStore → 设置里打开「URL Scheme Enabled」并点「Rebuild Now」注销生效（只需一次）。")
                         .font(.caption)
                         .foregroundColor(.secondary)
                 }
@@ -139,8 +139,8 @@ struct SettingsView: View {
     }
 
     static func appVersion() -> String {
-        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.5.2"
-        let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "2"
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.5.3"
+        let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "3"
         return "\(v) (\(b))"
     }
 }

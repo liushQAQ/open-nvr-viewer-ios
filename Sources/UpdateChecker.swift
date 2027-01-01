@@ -92,14 +92,20 @@ final class AppUpdater: ObservableObject {
         }
         checking = true
         statusText = "正在检查更新…"
-        fetchManifest(urls: urls, index: 0, lastError: "")
+        fetchManifest(urls: urls, index: 0, best: nil, lastError: "")
     }
 
-    private func fetchManifest(urls: [URL], index: Int, lastError: String) {
+    private func fetchManifest(urls: [URL], index: Int, best: UpdateInfo?, lastError: String) {
         if index >= urls.count {
             DispatchQueue.main.async {
                 self.checking = false
-                self.statusText = "检查更新失败：\(lastError.isEmpty ? "网络不可用" : lastError)"
+                self.lastChecked = Date()
+                if let b = best {
+                    self.apply(b)
+                } else {
+                    self.available = nil
+                    self.statusText = "检查更新失败：\(lastError.isEmpty ? "网络不可用" : lastError)"
+                }
             }
             return
         }
@@ -122,13 +128,15 @@ final class AppUpdater: ObservableObject {
                 errText = "清单格式错误"
             }
             if let info = info {
-                DispatchQueue.main.async {
-                    self.checking = false
-                    self.lastChecked = Date()
-                    self.apply(info)
+                let chosen: UpdateInfo
+                if let b = best, AppUpdater.compareVersions(b.version, info.version) >= 0 {
+                    chosen = b
+                } else {
+                    chosen = info
                 }
+                self.fetchManifest(urls: urls, index: index + 1, best: chosen, lastError: lastError)
             } else {
-                self.fetchManifest(urls: urls, index: index + 1, lastError: errText)
+                self.fetchManifest(urls: urls, index: index + 1, best: best, lastError: errText)
             }
         }
         task.resume()
@@ -147,35 +155,64 @@ final class AppUpdater: ObservableObject {
 
     // MARK: - Install
 
-    /// 打开巨魔（TrollStore）安装 URL；未装巨魔则复制链接并打开更新页。
+    /// 打开巨魔（TrollStore）安装 URL；失败时弹窗教用户开启巨魔的 URL Scheme。
     func install(_ info: UpdateInfo) {
         let raw = info.preferredUrl
         guard let direct = URL(string: raw), let scheme = direct.scheme, scheme == "http" || scheme == "https" else {
             ToastCenter.shared.show("更新地址无效")
             return
         }
+        var candidates: [URL] = []
+        if let u = URL(string: "apple-magnifier://install?url=\(raw)") { candidates.append(u) }
         let encoded = RtspUrl.escapeComponent(raw)
-        if let ts = URL(string: "apple-magnifier://install?url=\(encoded)") {
-            UIApplication.shared.open(ts, options: [:]) { ok in
-                if !ok { self.openFallback(info) }
+        if let u = URL(string: "apple-magnifier://install?url=\(encoded)"), !candidates.contains(u) { candidates.append(u) }
+        tryOpen(candidates, index: 0, info: info)
+    }
+
+    private func tryOpen(_ urls: [URL], index: Int, info: UpdateInfo) {
+        if index >= urls.count {
+            presentTrollStoreHelp(info)
+            return
+        }
+        UIApplication.shared.open(urls[index], options: [:]) { [weak self] ok in
+            guard let self = self else { return }
+            if ok {
+                DispatchQueue.main.async { self.statusText = "已交给巨魔下载并安装" }
+            } else {
+                self.tryOpen(urls, index: index + 1, info: info)
             }
-        } else {
-            openFallback(info)
         }
     }
 
-    private func openFallback(_ info: UpdateInfo) {
-        DispatchQueue.main.async {
+    private func presentTrollStoreHelp(_ info: UpdateInfo) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) {
             let raw = info.preferredUrl
-            if !raw.isEmpty { UIPasteboard.general.string = raw }
-            let page = info.pageUrl.trimmingCharacters(in: .whitespacesAndNewlines)
-            if !page.isEmpty, let u = URL(string: page), let s = u.scheme, s == "http" || s == "https" {
-                ToastCenter.shared.show("未检测到巨魔，已复制下载链接并打开更新页")
-                UIApplication.shared.open(u, options: [:], completionHandler: nil)
-            } else {
-                ToastCenter.shared.show("未检测到巨魔，下载链接已复制到剪贴板")
-            }
+            UIPasteboard.general.string = raw
+            self.statusText = "无法唤起巨魔：请先在巨魔设置中开启 URL Scheme Enabled 并点 Rebuild Now"
+            let msg = "自动更新需要巨魔开启 URL Scheme：\n\n打开 TrollStore → 设置（Settings）→ 打开「URL Scheme Enabled」→ 弹出提示后点「Rebuild Now」注销生效，再回来点「立即更新」。\n\n下载链接已复制到剪贴板，也可以直接用 Safari 下载 TIPA 后到巨魔里安装。"
+            let alert = UIAlertController(title: "无法唤起巨魔自动安装", message: msg, preferredStyle: .alert)
+            alert.addAction(UIAlertAction(title: "浏览器下载 TIPA", style: .default) { _ in
+                if let u = URL(string: raw), let s = u.scheme, s == "http" || s == "https" {
+                    UIApplication.shared.open(u, options: [:], completionHandler: nil)
+                }
+            })
+            alert.addAction(UIAlertAction(title: "复制链接", style: .default) { _ in
+                UIPasteboard.general.string = raw
+                ToastCenter.shared.show("下载链接已复制")
+            })
+            alert.addAction(UIAlertAction(title: "取消", style: .cancel, handler: nil))
+            self.topViewController()?.present(alert, animated: true)
         }
+    }
+
+    private func topViewController() -> UIViewController? {
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        let window = scenes.flatMap { $0.windows }.first(where: { $0.isKeyWindow }) ?? scenes.first?.windows.first
+        var top = window?.rootViewController
+        while let presented = top?.presentedViewController { top = presented }
+        if let nav = top as? UINavigationController { return nav.visibleViewController ?? nav }
+        if let tab = top as? UITabBarController { return tab.selectedViewController ?? tab }
+        return top
     }
 
     // MARK: - Manifest / version utils
