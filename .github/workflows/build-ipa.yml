@@ -6,7 +6,7 @@ on:
       version:
         description: 'Marketing version'
         required: false
-        default: '1.5.1'
+        default: '1.5.2'
 
 jobs:
   build:
@@ -51,6 +51,37 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             DEVELOPMENT_TEAM="" \
             AD_HOC_CODE_SIGNING_ALLOWED=NO
+
+      - name: Inject loose app icons (TrollStore-safe)
+        run: |
+          set -euo pipefail
+          APP="build/OpenNvrViewer.xcarchive/Products/Applications/OpenNvrViewer.app"
+          SRC="Sources/Assets.xcassets/AppIcon.appiconset/AppIcon-1024.png"
+          python3 scripts/inject_icons.py "$APP" "$SRC"
+
+      - name: Verify app icon bundle
+        run: |
+          set -euo pipefail
+          APP="build/OpenNvrViewer.xcarchive/Products/Applications/OpenNvrViewer.app"
+          for f in AppIcon60x60@2x.png AppIcon60x60@3x.png AppIcon76x76@2x~ipad.png AppIcon83.5x83.5@2x~ipad.png; do
+            test -s "$APP/$f" || { echo "missing icon $f"; exit 1; }
+          done
+          APP="$APP" python3 - <<'PY'
+          import os, plistlib, struct
+          app = os.environ["APP"]
+          with open(os.path.join(app, "Info.plist"), "rb") as f:
+              info = plistlib.load(f)
+          assert "CFBundleIcons" in info, "CFBundleIcons missing"
+          assert "CFBundleIconName" not in info, "CFBundleIconName should be removed for loose icons"
+          files = info["CFBundleIcons"]["CFBundlePrimaryIcon"]["CFBundleIconFiles"]
+          assert "AppIcon60x60" in files
+          data = open(os.path.join(app, "AppIcon60x60@3x.png"), "rb").read()
+          i = data.find(b"IHDR")
+          assert i > 0
+          w, h = struct.unpack(">II", data[i+4:i+12])
+          assert (w, h) == (180, 180), (w, h)
+          print("icon bundle OK:", files, "3x=", w, h)
+          PY
 
       - name: Package IPA / TIPA
         run: |

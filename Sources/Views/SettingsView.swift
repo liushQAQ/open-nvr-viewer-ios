@@ -139,8 +139,8 @@ struct SettingsView: View {
     }
 
     static func appVersion() -> String {
-        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.5.1"
-        let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "1"
+        let v = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "1.5.2"
+        let b = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "2"
         return "\(v) (\(b))"
     }
 }
